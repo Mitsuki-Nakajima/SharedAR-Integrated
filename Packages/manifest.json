@@ -1,0 +1,33 @@
+{
+  "dependencies": {
+    "com.meta.xr.mrutilitykit": "209.0.0",
+    "com.meta.xr.sdk.core": "209.0.0",
+    "com.meta.xr.sdk.interaction.ovr": "209.0.0",
+    "com.unity.burst": "1.8.10",
+    "com.unity.collab-proxy": "2.13.6",
+    "com.unity.collections": "1.4.0",
+    "com.unity.inputsystem": "1.20.0",
+    "com.unity.multiplayer.playmode": "3.0.0",
+    "com.unity.netcode.gameobjects": "2.14.0",
+    "com.unity.shadergraph": "17.6.0",
+    "com.unity.timeline": "1.7.4",
+    "com.unity.transport": "2.6.0",
+    "com.unity.ugui": "2.6.0",
+    "com.unity.xr.arfoundation": "6.6.2",
+    "com.unity.xr.interaction.toolkit": "3.6.1",
+    "com.unity.xr.management": "4.3.3",
+    "com.unity.xr.meta-openxr": "2.7.0",
+    "com.unity.xr.openxr": "1.18.0",
+    "com.unity.modules.ai": "1.0.0",
+    "com.unity.modules.assetbundle": "1.0.0"
+  },
+  "scopedRegistries": [
+    {
+      "name": "Meta XR",
+      "url": "https://npm.developer.oculus.com",
+      "scopes": [
+        "com.meta.xr"
+      ]
+    }
+  ]
+}
