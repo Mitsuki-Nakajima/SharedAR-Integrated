@@ -54,25 +54,33 @@ public class DebugStatusUI : MonoBehaviour
     {
         NetworkManager nm = NetworkManager.Singleton;
 
+        // [CHANGED] Heading + coloured state: OK = green, waiting = yellow, error = red.
         if (networkStatusText)
         {
-            string status;
-            if (nm == null) status = "! No NetworkManager";
+            string status, color;
+            if (nm == null) { status = "No NetworkManager"; color = StatusColors.Error; }
             else if (nm.IsServer && nm.IsListening)
-                status = $"[OK] Hosting ({SharedARNetworkManager.Instance?.LocalIp})";
-            else if (nm.IsConnectedClient) status = "[OK] Connected (Client)";
-            else if (nm.IsClient) status = "Connecting...";
-            else status = "Offline (X = host, Y = join)";
+            {
+                status = $"Hosting  {SharedARNetworkManager.Instance?.LocalIp}";
+                color = StatusColors.Ok;
+            }
+            else if (nm.IsConnectedClient) { status = "Connected (Client)"; color = StatusColors.Ok; }
+            else if (nm.IsClient) { status = "Connecting..."; color = StatusColors.Wait; }
+            else { status = "Offline  -  X to host"; color = StatusColors.Wait; }
 
-            networkStatusText.text = $"Network: {status}";
+            networkStatusText.text = StatusColors.Line("Network", status, color);
         }
 
         if (anchorStatusText)
         {
-            string state = "Waiting for QR...";
-            if (alignmentManager != null && alignmentManager.IsAligned)
-                state = alignmentManager.IsLocked ? "[OK] Aligned (locked)" : "[OK] Aligned";
-            anchorStatusText.text = $"Anchor: {state}";
+            string state = "Waiting for QR...", color = StatusColors.Wait;
+            if (alignmentManager == null) { state = "No AlignmentManager"; color = StatusColors.Error; }
+            else if (alignmentManager.IsAligned)
+            {
+                state = alignmentManager.IsLocked ? "Aligned (locked)" : "Aligned";
+                color = StatusColors.Ok;
+            }
+            anchorStatusText.text = StatusColors.Line("Anchor", state, color);
         }
 
         if (playerCountText)
@@ -80,10 +88,25 @@ public class DebugStatusUI : MonoBehaviour
             if (Time.time >= nextCountTime)
             {
                 nextCountTime = Time.time + 0.5f;
-                playerCount = FindObjectsByType<NetworkedPlayerPose>(FindObjectsSortMode.None).Length;
+                playerCount = CountPlayers();
             }
-            playerCountText.text = $"Players: {playerCount} / 2";
+            string color = playerCount >= 2 ? StatusColors.Ok : StatusColors.Wait;
+            playerCountText.text = StatusColors.Line("Players", $"{playerCount} / 2", color);
         }
+    }
+
+    // [CHANGED] Count only spawned player objects (one PlayerAvatar per connection).
+    // The in-scene "GameObject" also has a NetworkedPlayerPose and is spawned by the
+    // host, so counting every NetworkedPlayerPose gave one extra player.
+    private static int CountPlayers()
+    {
+        int count = 0;
+        foreach (var pose in FindObjectsByType<NetworkedPlayerPose>(FindObjectsInactive.Exclude))
+        {
+            if (pose.IsSpawned && pose.NetworkObject != null && pose.NetworkObject.IsPlayerObject)
+                count++;
+        }
+        return count;
     }
 
     private bool placed;   // [ADDED] snap in front of the head on the first frame

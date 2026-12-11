@@ -49,6 +49,8 @@ public class EditorXRSimulator : MonoBehaviour
     public float gridSize = 10f;
 
     public bool showHelp = true;
+    [Tooltip("Extra help-box size multiplier on top of DPI scaling.")]
+    [Range(0.5f, 2f)] public float helpScale = 1f;
 
 #if UNITY_EDITOR
     float yaw;
@@ -248,8 +250,17 @@ public class EditorXRSimulator : MonoBehaviour
             "Space  align (right hand = marker)\n" +
             "H  hide this help";
 
-        var style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, richText = true, fontSize = 13, padding = new RectOffset(10, 10, 8, 8) };
-        GUI.Box(new Rect(10, 10, 300, 132), help, style);
+        // [CHANGED] Scaled with the screen DPI (EditorUiScale) so it is readable on Retina.
+        float k = EditorUiScale.Get(helpScale);
+        var style = new GUIStyle(GUI.skin.box)
+        {
+            alignment = TextAnchor.UpperLeft, richText = true,
+            fontSize = EditorUiScale.Font(13, k), padding = EditorUiScale.Offset(10, 10, 8, 8, k)
+        };
+        var content = new GUIContent(help);
+        float width = 320f * k;
+        float height = style.CalcHeight(content, width);
+        GUI.Box(new Rect(10f * k, 10f * k, width, height), content, style);
     }
 #else
     void Awake()
