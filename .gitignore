@@ -115,3 +115,7 @@ InitTestScene*.unity*
 
 # Build output folders
 /[Bb]uilds/
+
+# Meta XR Dev Agent: holds this machine's IP and an access token
+/[Aa]ssets/[Rr]esources/DevAgentSettings.asset
+/[Aa]ssets/[Rr]esources/DevAgentSettings.asset.meta
