@@ -27,7 +27,7 @@ public class DebugStatusUI : MonoBehaviour
     [SerializeField] private AlignmentManager alignmentManager;   // [ADDED]
 
     [Header("UI Follow Settings")]
-    [SerializeField] private Vector3 offsetFromHead = new Vector3(0f, -0.3f, 1.0f);
+    [SerializeField] private Vector3 offsetFromHead = new Vector3(0f, -0.15f, 0.8f);
     [SerializeField] private float   followSpeed    = 4f;
 
     private int   playerCount;        // [ADDED]
@@ -86,12 +86,28 @@ public class DebugStatusUI : MonoBehaviour
         }
     }
 
+    private bool placed;   // [ADDED] snap in front of the head on the first frame
+
     private void FollowHead()
     {
         if (followTarget == null) return;
 
-        Vector3 targetPos = followTarget.TransformPoint(offsetFromHead);
-        transform.position = Vector3.Lerp(transform.position, targetPos, Time.deltaTime * followSpeed);
+        // [CHANGED] Offset is applied in the head's yaw-only frame (x right, y up, z forward),
+        // so looking up/down does not swing the panel, and the distance stays constant.
+        Vector3 forward = Vector3.ProjectOnPlane(followTarget.forward, Vector3.up);
+        if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(followTarget.up, Vector3.up);
+        Quaternion yaw = Quaternion.LookRotation(forward.normalized, Vector3.up);
+        Vector3 targetPos = followTarget.position + yaw * offsetFromHead;
+
+        if (!placed)
+        {
+            transform.position = targetPos;
+            placed = true;
+        }
+        else
+        {
+            transform.position = Vector3.Lerp(transform.position, targetPos, Time.deltaTime * followSpeed);
+        }
 
         // Always face the player
         transform.LookAt(followTarget);
