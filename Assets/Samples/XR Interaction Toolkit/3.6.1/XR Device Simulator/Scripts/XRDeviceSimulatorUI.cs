@@ -379,12 +379,20 @@ namespace UnityEngine.XR.Interaction.Toolkit.Samples.DeviceSimulator
         /// <summary>
         /// See <see cref="MonoBehaviour"/>.
         /// </summary>
-        protected void Start()
+        protected System.Collections.IEnumerator Start()
         {
 #pragma warning disable CS0618
             var simulator = GetComponentInParent<XRDeviceSimulator>();
-            if (simulator != null)
-                Initialize(simulator);
+            if (simulator == null)
+                yield break;
+
+            // SharedAR: Initialize() reads action.controls[0] of keyboard bindings, which throws
+            // ArgumentOutOfRangeException while no Keyboard device exists yet (e.g. the Editor is in
+            // the background when Play starts). Wait for the keyboard instead of failing.
+            while (Keyboard.current == null)
+                yield return null;
+
+            Initialize(simulator);
 #pragma warning restore CS0618
         }
 
