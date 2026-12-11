@@ -62,7 +62,7 @@ public class MppmAutoConnect : MonoBehaviour
                 continue;
 
             string role = nm.IsHost ? "Host" : nm.IsClient ? "Client" : "Server";
-            var poses = FindObjectsByType<NetworkedPlayerPose>(FindObjectsSortMode.None);
+            var poses = FindObjectsByType<NetworkedPlayerPose>(FindObjectsInactive.Exclude);
             foreach (var p in poses)
             {
                 if (!p.IsSpawned)
