@@ -57,21 +57,21 @@ public class DebugStatusUI : MonoBehaviour
         if (networkStatusText)
         {
             string status;
-            if (nm == null) status = "⚠ No NetworkManager";
+            if (nm == null) status = "! No NetworkManager";
             else if (nm.IsServer && nm.IsListening)
-                status = $"✅ Hosting ({SharedARNetworkManager.Instance?.LocalIp})";
-            else if (nm.IsConnectedClient) status = "✅ Connected (Client)";
-            else if (nm.IsClient) status = "⏳ Connecting...";
-            else status = "⏳ Offline (X = host, Y = join)";
+                status = $"[OK] Hosting ({SharedARNetworkManager.Instance?.LocalIp})";
+            else if (nm.IsConnectedClient) status = "[OK] Connected (Client)";
+            else if (nm.IsClient) status = "Connecting...";
+            else status = "Offline (X = host, Y = join)";
 
             networkStatusText.text = $"Network: {status}";
         }
 
         if (anchorStatusText)
         {
-            string state = "⏳ Waiting for QR...";
+            string state = "Waiting for QR...";
             if (alignmentManager != null && alignmentManager.IsAligned)
-                state = alignmentManager.IsLocked ? "✅ Aligned (locked)" : "✅ Aligned";
+                state = alignmentManager.IsLocked ? "[OK] Aligned (locked)" : "[OK] Aligned";
             anchorStatusText.text = $"Anchor: {state}";
         }
 
