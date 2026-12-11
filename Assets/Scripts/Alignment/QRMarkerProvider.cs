@@ -105,7 +105,7 @@ public class QRMarkerProvider : MarkerProviderBase
     bool wasVisible;
     bool subscribed;
     Pose lastPose;
-    bool hasPose;
+    bool hasLastPose;   // field; Update() has its own local 'hasPose'
 
     bool UseLayout => layout != null && layout.Count > 0;
 
@@ -257,7 +257,7 @@ public class QRMarkerProvider : MarkerProviderBase
             return;
 
         lastPose = pose;
-        hasPose = true;
+        hasLastPose = true;
 
         State = DetectionState.Tracking;
         LastPayload = payloads;
@@ -277,7 +277,7 @@ public class QRMarkerProvider : MarkerProviderBase
     /// </summary>
     public override bool TryGetMarkerPose(out Vector3 position, out Quaternion rotation)
     {
-        if (hasPose)
+        if (hasLastPose)
         {
             position = lastPose.position;
             rotation = lastPose.rotation;
