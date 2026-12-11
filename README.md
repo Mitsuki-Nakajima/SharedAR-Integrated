@@ -266,7 +266,102 @@ poses line up. Shared objects work the same way through `MarkerSpaceTransform`.
 
 ---
 
-## 5. Multiple QR codes (fixed layout)
+## 5. Networking
+
+*Design by Mariam (from SharedAR-Quest3-2026). Checked against the current code; where the
+integration changed something, this section describes the code as it is now.*
+
+Unity Netcode for GameObjects (NGO) is used **only to move data between devices**. The
+shared coordinate system comes from the physical QR marker: each device detects the marker
+and makes it its own `SharedSpace` origin. Every position sent over the network is converted
+from the sender's world space into **marker space**, and converted back into world space on
+the receiving device.
+
+That is why the project does **not use `NetworkTransform`**: it sends world-space positions,
+and each headset's world frame is different (it depends on where the headset was started).
+
+### 5.1 Connection
+
+- **Host / client model.** One device is the host (server + player); the others join as
+  clients over **UDP port 7777** through Unity Transport.
+- `SharedARNetworkManager` starts the host or client. The host listens on all interfaces
+  (`0.0.0.0`).
+- **Connection is gated by alignment** (`requireAlignmentBeforeConnect`, on): host and
+  client are refused until the device is aligned to the marker, so a device that has not
+  seen the QR cannot join with a wrong coordinate frame (status: *Scan the QR marker first*).
+- When a client connects, NGO spawns a `PlayerAvatar` (`Assets/Resources/PlayerAvatar.prefab`)
+  for it automatically.
+- The host's status panel shows its IP (`Hosting  <IP>`), which is the address clients
+  connect to.
+
+How each side starts in the current project:
+
+| Where | Host | Client |
+|---|---|---|
+| Quest | **X** (`OVRInput` in `SharedARNetworkManager`, and `XrInputShortcuts`) | **Y** connects to `connectionAddress` set on `SharedARNetworkManager` (default `127.0.0.1`). To join another headset, set it to the host's IP before building. |
+| Editor | Key **1** (`EditorTestKeys`) | **Join panel** (top-right, `EditorJoinPanel`): type the host IP and press Join. Key **2** joins `127.0.0.1`. |
+| Editor + MPPM | `MppmAutoConnect` (main Editor) | `MppmAutoConnect` (virtual player, `127.0.0.1`) |
+
+Differences from the original design: the original used **H** (host) and **J** (join) in
+the Editor. Those bindings are not in this project: **H only toggles the
+`EditorXRSimulator` help box**, and the Editor keys are **1 / 2**. The demo setup is the
+Quest as host (X) and the Editor as client (Join panel). Automatic hosting
+(`MppmAutoConnect.autoConnect`) is **off** in the committed scene; it is only for
+Multiplayer Play Mode tests.
+
+### 5.2 Player poses
+
+- Each `PlayerAvatar` has `NetworkedPlayerPose`: head, left hand and right hand (position
+  + rotation) in **one `NetworkVariable<SharedPlayerPose>`**, writable only by the owner,
+  sent at **30 Hz** (`sendRate`).
+- The poses come from `SharedPlayerPoseProvider`, which converts the local head and hand
+  transforms into marker space through `AlignmentManager.WorldToSharedPosition/Rotation`.
+- Size: 3 poses × (3 + 4 floats) × 4 bytes = **84 bytes per update**, about **2.5 KB/s
+  per player** before NGO's overhead.
+- On the receiving side `RemoteHeadHandsVisualizer` converts the marker-space poses back
+  into the viewer's world (`SharedToWorldPosition/Rotation`) and draws the other players.
+  Your own avatar is not drawn for you (`hideWhenOwner`).
+
+### 5.3 Shared object
+
+**Spawning is server-authoritative.** Clients cannot spawn network objects, so:
+
+1. A device calls `SharedObjectSpawner.SpawnSharedObject()` (Quest **A**, Editor key **3**).
+2. It sends the spawn pose in marker space through `PlayerCommands` (on the PlayerAvatar),
+   an RPC to the server.
+3. The server runs `SharedObjectSpawner.ServerSpawn`, instantiates
+   `Assets/Resources/SharedObject.prefab` and calls `NetworkObject.Spawn()`.
+
+The request is dropped unless the device is connected, aligned and has its
+`PlayerCommands`. **Only one shared object exists at a time** (despawn first: Quest **B**,
+Editor key **4**). Spawn position: with `useFixedSpawn` (**on** in the current scene) the
+object appears at shared position (0, 0, 0.6), i.e. 0.6 m from the marker along shared +Z;
+with it off, 0.6 m (`spawnDistance`) in front of the requesting player's head.
+
+**Position sync: `MarkerSpaceTransform`** (replaces `NetworkTransform`):
+
+- The owner writes the object's marker-space pose into a `NetworkVariable`, at most 30 Hz,
+  and only when it moved more than **0.5 mm** (`positionThreshold = 0.0005`) or rotated more
+  than **0.1°** (`angleThreshold`).
+- Everyone else converts it back to world space and applies it with smoothing
+  (`smoothing = 25`).
+- Non-owners keep the object hidden until the first pose arrives, so it never flashes at
+  the wrong place.
+
+**Grabbing and ownership** (`NetworkedSharedObject`, decided by the server):
+
+- Grab (`Grab()`, Editor key **5**) sends a server RPC. If the object is free, or already
+  held by the same player, the server records the holder (`HolderId`) and transfers
+  ownership to that client, who then controls the object's position.
+- Release (`Release()`, Editor key **6**) clears the holder but **leaves ownership with the
+  last holder**, so the final position is not lost. The next grab transfers it.
+- If the holder disconnects, the server frees the object.
+- Colour shows the holder: **white = free**, **blue = held by the host**,
+  **red = held by a client** (materials `SharedWhite`, `SharedBlue`, `SharedRed`).
+
+---
+
+## 6. Multiple QR codes (fixed layout)
 
 `QRMarkerProvider` has two modes, chosen by its **Layout** list:
 
@@ -303,7 +398,7 @@ quieter logs).
 
 ---
 
-## 6. Debugging
+## 7. Debugging
 
 ```bash
 adb logcat -s Unity | grep -E '\[QR\]|\[AlignDiag\]|\[Net\]|Started as Host'
@@ -319,7 +414,7 @@ about 40 seconds. Enlarge it with `adb logcat -G 16M` (resets on reboot).
 
 ---
 
-## 7. Known issues and not yet verified
+## 8. Known issues and not yet verified
 
 **Known issues (harmless or by design)**
 
@@ -349,11 +444,13 @@ about 40 seconds. Enlarge it with `adb logcat -G 16M` (resets on reboot).
 
 ---
 
-## 8. Credits
+## 9. Credits
 
 - **Mariam** — original SharedAR project
-  ([SharedAR-Quest3-2026](https://github.com/mhs8911/SharedAR-Quest3-2026)): networking
-  with Netcode for GameObjects, avatar and shared-object sync, status panel.
+  ([SharedAR-Quest3-2026](https://github.com/mhs8911/SharedAR-Quest3-2026)) and the
+  **networking design** (section 5): Netcode for GameObjects host/client with
+  alignment-gated connection, marker-space pose sync instead of `NetworkTransform`,
+  server-authoritative spawning, grab/ownership rules, status panel.
 - **Mitsuki Nakajima** — QR marker alignment
   ([Marker-Based-Alignments](https://github.com/Mitsuki-Nakajima/Marker-Based-Alignments)):
   `QRMarkerProvider` (single and multi-QR), `AlignmentManager` and the marker-space pose
