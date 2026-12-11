@@ -15,6 +15,15 @@ public class EditorJoinPanel : MonoBehaviour
     [Tooltip("Show the join panel in the Game view during Play.")]
     public bool showPanel = true;
 
+    public enum PanelPosition { TopRight, Center }
+
+    [Tooltip("Where to draw the panel. Top-left is taken by the EditorXRSimulator help.")]
+    public PanelPosition position = PanelPosition.TopRight;
+
+    const float PanelWidth = 340f;
+    const float PanelHeight = 150f;
+    const float Margin = 10f;
+
 #if UNITY_EDITOR
     private void OnGUI()
     {
@@ -24,7 +33,10 @@ public class EditorJoinPanel : MonoBehaviour
         var nm = NetworkManager.Singleton;
         var net = SharedARNetworkManager.Instance;
 
-        GUILayout.BeginArea(new Rect(10, 10, 340, 150), GUI.skin.box);
+        Rect area = position == PanelPosition.Center
+            ? new Rect((Screen.width - PanelWidth) * 0.5f, (Screen.height - PanelHeight) * 0.5f, PanelWidth, PanelHeight)
+            : new Rect(Screen.width - PanelWidth - Margin, Margin, PanelWidth, PanelHeight);
+        GUILayout.BeginArea(area, GUI.skin.box);
         GUILayout.Label("Join Quest host (Editor)");
 
         GUILayout.BeginHorizontal();
