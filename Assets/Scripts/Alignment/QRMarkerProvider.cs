@@ -85,6 +85,11 @@ public class QRMarkerProvider : MarkerProviderBase
     [Tooltip("Request com.oculus.permission.USE_SCENE at startup if not yet granted. MRUK will not start trackers without it.")]
     public bool requestScenePermission = true;
 
+    [Header("Diagnostics")]
+    [Tooltip("Log [QR] lines: subscription, trackables added/removed, and candidate tracking state every second.")]
+    public bool verboseLogging = true;
+    float logTimer;
+
     /// <summary>Raised when QR tracking is acquired or re-acquired and alignment snaps to it. Args: marker pose, payload(s).</summary>
     public event Action<Pose, string> QRAligned;
 
@@ -168,6 +173,9 @@ public class QRMarkerProvider : MarkerProviderBase
         settings.TrackableAdded.AddListener(OnTrackableAdded);
         settings.TrackableRemoved.AddListener(OnTrackableRemoved);
         subscribed = true;
+        if (verboseLogging)
+            Debug.Log($"[QR] Subscribed to MRUK trackables. QR tracking requested={settings.TrackerConfiguration.QRCodeTrackingEnabled}, " +
+                      $"mode={(UseLayout ? $"layout({layout.Count})" : $"single(filter='{payloadFilter}')")}");
     }
 
     bool Accepts(MRUKTrackable trackable)
@@ -184,19 +192,40 @@ public class QRMarkerProvider : MarkerProviderBase
 
     void OnTrackableAdded(MRUKTrackable trackable)
     {
-        if (Accepts(trackable) && !candidates.Contains(trackable))
+        bool accepted = Accepts(trackable);
+        if (verboseLogging)
+            Debug.Log($"[QR] Trackable added: type={trackable.TrackableType} payload='{trackable.MarkerPayloadString}' " +
+                      $"tracked={trackable.IsTracked} accepted={accepted} pos={trackable.transform.position}");
+        if (accepted && !candidates.Contains(trackable))
             candidates.Add(trackable);
     }
 
     void OnTrackableRemoved(MRUKTrackable trackable)
     {
+        if (verboseLogging && trackable != null)
+            Debug.Log($"[QR] Trackable removed: payload='{trackable.MarkerPayloadString}'");
         candidates.Remove(trackable);
+    }
+
+    void LogCandidates()
+    {
+        if (Time.realtimeSinceStartup < logTimer)
+            return;
+        logTimer = Time.realtimeSinceStartup + 1f;
+
+        var sb = new StringBuilder($"[QR] state={State} candidates={candidates.Count}");
+        foreach (var t in candidates)
+            sb.Append($" | '{t.MarkerPayloadString}' tracked={t.IsTracked} pos={t.transform.position}");
+        Debug.Log(sb.ToString());
     }
 
     void Update()
     {
         if (!subscribed)
             TrySubscribe();
+
+        if (verboseLogging)
+            LogCandidates();
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (State == DetectionState.WaitingForPermission)
@@ -235,6 +264,8 @@ public class QRMarkerProvider : MarkerProviderBase
 
         if (acquired)
         {
+            if (verboseLogging)
+                Debug.Log($"[QR] Acquired: {payloads} -> origin {pose.position}, yaw {pose.rotation.eulerAngles.y:F1}");
             AcquisitionCount++;
             QRAligned?.Invoke(pose, LastPayload);
         }
